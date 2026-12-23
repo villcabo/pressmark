@@ -329,13 +329,11 @@ export default class PressmarkPlugin extends Plugin {
     bodyHTML: string,
     fm: Record<string, string> | null = this.fm,
   ): Promise<Uint8Array> {
-    const html = documentHTML(title, bodyHTML, theme);
-    const m = theme.page?.margin;
     const vars = mergeVars(theme.vars, fm, language());
     const opts = printOptionsFor(
       theme,
-      bandHTML(theme.header, m, vars, title, language()),
-      bandHTML(theme.footer, m, vars, title, language()),
+      bandHTML(theme, theme.header, vars, title, language()),
+      bandHTML(theme, theme.footer, vars, title, language()),
     );
     return generate(html, opts, this.app.vault);
   }
@@ -429,3 +427,4 @@ export default class PressmarkPlugin extends Plugin {
 }
 
 export { USER_THEMES_SUBFOLDER };
+    const html = documentHTML({ title, body: bodyHTML, theme, lang: language(), vars });

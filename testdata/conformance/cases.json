@@ -463,5 +463,207 @@
     },
     "load": "carpeta",
     "expectError": "otro"
+  },
+  {
+    "name": "assets are inlined and inherited",
+    "why": "A pack has to stay a folder anyone can copy: its images travel inside the document, each read from the pack that declares it.",
+    "packs": {
+      "_base": {
+        "json": {
+          "id": "_base",
+          "name": "_base",
+          "version": "1.0.0",
+          "extends": null
+        },
+        "css": ""
+      },
+      "brand": {
+        "json": {
+          "id": "brand",
+          "name": "brand",
+          "version": "1.0.0",
+          "assets": {
+            "logo": "img/logo.svg",
+            "mark": "img/mark.png"
+          }
+        },
+        "css": "",
+        "files": {
+          "img/logo.svg": "<svg/>",
+          "img/mark.png": "parent"
+        }
+      },
+      "child": {
+        "json": {
+          "id": "child",
+          "name": "child",
+          "version": "1.0.0",
+          "extends": "brand",
+          "assets": {
+            "mark": "mark.png"
+          }
+        },
+        "css": "",
+        "files": {
+          "mark.png": "child"
+        }
+      }
+    },
+    "load": "child",
+    "expect": {
+      "assets": {
+        "logo": "data:image/svg+xml;base64,PHN2Zy8+",
+        "mark": "data:image/png;base64,Y2hpbGQ="
+      }
+    }
+  },
+  {
+    "name": "fonts become font-face rules, parent first",
+    "why": "Bundled fonts are what make the output the same on every machine.",
+    "packs": {
+      "_base": {
+        "json": {
+          "id": "_base",
+          "name": "_base",
+          "version": "1.0.0",
+          "extends": null
+        },
+        "css": ""
+      },
+      "brand": {
+        "json": {
+          "id": "brand",
+          "name": "brand",
+          "version": "1.0.0",
+          "fonts": [
+            {
+              "family": "Brand",
+              "weight": 700,
+              "files": [
+                "a.woff2"
+              ]
+            }
+          ]
+        },
+        "css": "",
+        "files": {
+          "a.woff2": "A"
+        }
+      },
+      "child": {
+        "json": {
+          "id": "child",
+          "name": "child",
+          "version": "1.0.0",
+          "extends": "brand",
+          "fonts": [
+            {
+              "family": "Other",
+              "style": "italic",
+              "files": [
+                "b.ttf",
+                "b.woff"
+              ]
+            }
+          ]
+        },
+        "css": "",
+        "files": {
+          "b.ttf": "B",
+          "b.woff": "W"
+        }
+      }
+    },
+    "load": "child",
+    "expect": {
+      "fontCSS": "@font-face { font-family: \"Brand\"; font-weight: 700; font-style: normal; src: url(\"data:font/woff2;base64,QQ==\"); }\n@font-face { font-family: \"Other\"; font-weight: normal; font-style: italic; src: url(\"data:font/ttf;base64,Qg==\"), url(\"data:font/woff;base64,Vw==\"); }\n"
+    }
+  },
+  {
+    "name": "a missing asset is an error",
+    "why": "A logo that silently disappears is found by the reader of the PDF, not by its author.",
+    "packs": {
+      "_base": {
+        "json": {
+          "id": "_base",
+          "name": "_base",
+          "version": "1.0.0",
+          "extends": null
+        },
+        "css": ""
+      },
+      "x": {
+        "json": {
+          "id": "x",
+          "name": "x",
+          "version": "1.0.0",
+          "assets": {
+            "logo": "nope.svg"
+          }
+        },
+        "css": ""
+      }
+    },
+    "load": "x",
+    "expectError": "could not find \"nope.svg\""
+  },
+  {
+    "name": "an asset cannot leave its pack",
+    "why": "Packs are shared. One must not be able to pull another file of the vault into a PDF.",
+    "packs": {
+      "_base": {
+        "json": {
+          "id": "_base",
+          "name": "_base",
+          "version": "1.0.0",
+          "extends": null
+        },
+        "css": ""
+      },
+      "x": {
+        "json": {
+          "id": "x",
+          "name": "x",
+          "version": "1.0.0",
+          "assets": {
+            "logo": "../_base/logo.svg"
+          }
+        },
+        "css": ""
+      }
+    },
+    "load": "x",
+    "expectError": "invalid path"
+  },
+  {
+    "name": "an unknown file type is an error",
+    "why": "Without a known type the browser would not draw it, and nothing would say why.",
+    "packs": {
+      "_base": {
+        "json": {
+          "id": "_base",
+          "name": "_base",
+          "version": "1.0.0",
+          "extends": null
+        },
+        "css": ""
+      },
+      "x": {
+        "json": {
+          "id": "x",
+          "name": "x",
+          "version": "1.0.0",
+          "assets": {
+            "logo": "a.bmp"
+          }
+        },
+        "css": "",
+        "files": {
+          "a.bmp": "x"
+        }
+      }
+    },
+    "load": "x",
+    "expectError": "unsupported file type"
   }
 ]

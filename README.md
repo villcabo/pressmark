@@ -31,6 +31,7 @@ CLI is how you use it everywhere else.
   paragraph or table that follows it, and the first `---`.
 - **Multilingual**: the interface and the document text follow Obsidian's
   language. English and Spanish included.
+- **Your logo and your fonts inside the pack**, and covers painted edge to edge.
 - **Your own theme packs**, kept inside the vault at
   `.obsidian/pressmark/themes/`.
 

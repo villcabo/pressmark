@@ -233,6 +233,17 @@ func convert(inputs []string, t *theme.Resolved, o options) error {
 	if err != nil {
 		return err
 	}
+	if o.margin > 0 {
+		// On the theme and not on the print options: the bands and a full-bleed
+		// cover read their side margins from there.
+		mm := fmt.Sprintf("%gmm", o.margin)
+		page := theme.Page{}
+		if t.Page != nil {
+			page = *t.Page
+		}
+		page.Margin = &theme.Margin{Top: &mm, Right: &mm, Bottom: &mm, Left: &mm}
+		t.Page = &page
+	}
 
 	var chrome *browser.Chrome
 	if !o.htmlOnly {
@@ -268,21 +279,28 @@ func convert(inputs []string, t *theme.Resolved, o options) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", in, err)
 		}
-		rdoc := render.Doc{Title: title, Body: body, Lang: o.lang, Theme: t}
+		vars := render.MergeVars(t.Vars, fm, o.lang)
+		rdoc := render.Doc{Title: title, Body: body, Lang: o.lang, Theme: t, Vars: vars}
 		if hasDiagrams && !o.htmlOnly {
 			rdoc.ScriptJS = mermaid.LibJS()
 		}
-		doc := render.HTML(rdoc)
+		doc, err := render.HTML(rdoc)
+		if err != nil {
+			return fmt.Errorf("%s: %w", in, err)
+		}
 
 		ext, data := ".pdf", []byte(nil)
 		if o.htmlOnly {
 			ext, data = ".html", doc
 		} else {
 			op := opts
-			vars := render.MergeVars(t.Vars, fm, o.lang)
-			op.Header = browser.BandOrEmpty(render.BandHTML(t.Header, marginOf(t), vars, title, o.lang))
-			op.Footer = browser.BandOrEmpty(render.BandHTML(t.Footer, marginOf(t), vars, title, o.lang))
-			op.ShowBands = enabled(t.Header) || enabled(t.Footer)
+			if op.Header, err = render.BandHTML(t, t.Header, vars, title, o.lang); err != nil {
+				return fmt.Errorf("%s: %w", in, err)
+			}
+			if op.Footer, err = render.BandHTML(t, t.Footer, vars, title, o.lang); err != nil {
+				return fmt.Errorf("%s: %w", in, err)
+			}
+			op.ShowBands = !render.UsesMarginBoxes(t) && (enabled(t.Header) || enabled(t.Footer))
 			var steps []browser.Prep
 			if hasDiagrams {
 				steps = append(steps, func(*browser.PDFOptions) chromedp.Action {
@@ -323,13 +341,6 @@ func token(t *theme.Resolved, name, fallback string) string {
 
 func enabled(b *theme.Band) bool {
 	return b != nil && b.Enabled != nil && *b.Enabled
-}
-
-func marginOf(t *theme.Resolved) *theme.Margin {
-	if t.Page == nil {
-		return nil
-	}
-	return t.Page.Margin
 }
 
 func pdfOptions(t *theme.Resolved, o options) (browser.PDFOptions, error) {
@@ -401,9 +412,5 @@ func pdfOptions(t *theme.Resolved, o options) (browser.PDFOptions, error) {
 		*l.dst = in
 	}
 
-	if o.margin > 0 {
-		in := o.margin / 25.4
-		out.MarginTop, out.MarginRight, out.MarginBottom, out.MarginLeft = in, in, in, in
-	}
 	return out, nil
 }

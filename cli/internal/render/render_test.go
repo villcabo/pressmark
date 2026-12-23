@@ -80,23 +80,34 @@ func ptr[T any](v T) *T { return &v }
 // loc builds a localizable text from a plain string.
 func loc(v string) *theme.Localized { return &theme.Localized{Plain: v} }
 
+func band(t *testing.T, r *theme.Resolved, b *theme.Band, vars map[string]string, title, locale string) string {
+	t.Helper()
+	got, err := BandHTML(r, b, vars, title, locale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
 func TestBandHTML(t *testing.T) {
-	m := &theme.Margin{Left: ptr("19mm"), Right: ptr("21mm")}
+	themed := &theme.Resolved{Theme: theme.Theme{Page: &theme.Page{
+		Margin: &theme.Margin{Left: ptr("19mm"), Right: ptr("21mm")},
+	}}}
 	vars := map[string]string{"notice": "Confidential & internal"}
 	const es = "es"
 
 	t.Run("disabled returns an empty span", func(t *testing.T) {
-		if got := BandHTML(nil, m, vars, "T", es); got != "<span></span>" {
+		if got := band(t, themed, nil, vars, "T", es); got != "<span></span>" {
 			t.Errorf("got %q", got)
 		}
-		if got := BandHTML(&theme.Band{Enabled: ptr(false)}, m, vars, "T", es); got != "<span></span>" {
+		if got := band(t, themed, &theme.Band{Enabled: ptr(false)}, vars, "T", es); got != "<span></span>" {
 			t.Errorf("got %q", got)
 		}
 	})
 
 	t.Run("injects the theme's margin", func(t *testing.T) {
 		b := &theme.Band{Enabled: ptr(true), Left: loc("{{vars.notice}}"), Right: loc("{{page}}/{{pages}}")}
-		got := BandHTML(b, m, vars, "T", es)
+		got := band(t, themed, b, vars, "T", es)
 		// This is the whole point: the padding comes from page.margin, not
 		// hand-written. In the old format it ended up 1mm off from the body.
 		if !strings.Contains(got, "padding:0 21mm 0 19mm") {
@@ -118,7 +129,7 @@ func TestBandHTML(t *testing.T) {
 
 	t.Run("no margin doesn't blow up", func(t *testing.T) {
 		b := &theme.Band{Enabled: ptr(true), Center: loc("x")}
-		if got := BandHTML(b, nil, nil, "", es); !strings.Contains(got, "padding:0 0 0 0") {
+		if got := band(t, &theme.Resolved{}, b, nil, "", es); !strings.Contains(got, "padding:0 0 0 0") {
 			t.Errorf("got %q", got)
 		}
 	})
@@ -152,7 +163,10 @@ func TestTitle(t *testing.T) {
 func TestHTMLBodyReset(t *testing.T) {
 	// The 8px margin browsers put on <body> shifted the WHOLE document by
 	// 5.25pt and misaligned it against the footer. Measured.
-	doc := HTML(Doc{Title: "t", Body: []byte("<p>x</p>"), Theme: &theme.Resolved{}})
+	doc, err := HTML(Doc{Title: "t", Body: []byte("<p>x</p>"), Theme: &theme.Resolved{}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(string(doc), "html, body { margin: 0; padding: 0; }") {
 		t.Error("missing the body reset")
 	}
@@ -231,7 +245,7 @@ func TestBandHTMLLocalized(t *testing.T) {
 		Right:   &theme.Localized{ByLang: map[string]string{"en": "Page {{page}}", "es": "Pagina {{page}}"}},
 	}
 	for locale, want := range map[string]string{"es": "Pagina", "en": "Page", "ja": "Page", "es-419": "Pagina"} {
-		got := BandHTML(b, nil, nil, "", locale)
+		got := band(t, &theme.Resolved{}, b, nil, "", locale)
 		if !strings.Contains(got, want) {
 			t.Errorf("locale %q: want %q in\n%s", locale, want, got)
 		}

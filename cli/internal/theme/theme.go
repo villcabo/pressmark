@@ -87,6 +87,11 @@ type Page struct {
 type Cover struct {
 	Enabled *bool   `json:"enabled,omitempty"`
 	Break   *string `json:"break,omitempty"`
+	// Bleed paints the cover edge to edge, with no margin, header or footer.
+	Bleed *bool `json:"bleed,omitempty"`
+	// Logo names an entry in Assets, drawn above the title.
+	Logo      *string `json:"logo,omitempty"`
+	LogoWidth *string `json:"logoWidth,omitempty"`
 }
 
 // Band is a header or a footer. It's composed of slots; the side margin is
@@ -100,6 +105,9 @@ type Band struct {
 	Rule     *bool      `json:"rule,omitempty"`
 	FontSize *string    `json:"fontSize,omitempty"`
 	Color    *string    `json:"color,omitempty"`
+	// Logo names an entry in Assets. It takes the left slot, replacing its text.
+	Logo       *string `json:"logo,omitempty"`
+	LogoHeight *string `json:"logoHeight,omitempty"`
 }
 
 type TokenDef struct {
@@ -132,7 +140,9 @@ type Theme struct {
 	Footer      *Band                `json:"footer,omitempty"`
 	Vars        map[string]Localized `json:"vars,omitempty"`
 	VarSchema   map[string]TokenDef  `json:"varSchema,omitempty"`
-	Fonts       []Font               `json:"fonts,omitempty"`
+	// Assets holds images by name: paths in a pack, data URIs once resolved.
+	Assets map[string]string `json:"assets,omitempty"`
+	Fonts  []Font            `json:"fonts,omitempty"`
 }
 
 // parent returns the parent's id. Absent implies "_base"; explicit null, none.
@@ -151,8 +161,10 @@ func (t *Theme) parent() (string, bool) {
 // stacked.
 type Resolved struct {
 	Theme
-	CSS   string
-	Chain []string // from the farthest ancestor to itself
+	CSS string
+	// FontCSS holds the @font-face rules of the whole chain, files inlined.
+	FontCSS string
+	Chain   []string // from the farthest ancestor to itself
 }
 
 // Load resolves the theme id within fsys, following the extends chain.
@@ -190,7 +202,15 @@ func Load(fsys fs.FS, id string) (*Resolved, error) {
 	out := &Resolved{}
 	for _, t := range chain {
 		out.Chain = append(out.Chain, t.ID)
+		if err := inlineAssets(fsys, t); err != nil {
+			return nil, fmt.Errorf("theme %q: %w", t.ID, err)
+		}
 		merge(&out.Theme, t)
+		fonts, err := fontFaceCSS(fsys, t.ID, t.Fonts)
+		if err != nil {
+			return nil, fmt.Errorf("theme %q: %w", t.ID, err)
+		}
+		out.FontCSS += fonts
 
 		// The CSS is stacked, not merged: the parent's comes first.
 		b, err := fs.ReadFile(fsys, path.Join(t.ID, "theme.css"))
@@ -219,6 +239,7 @@ func merge(dst, src *Theme) {
 	dst.Vars = mergeMap(dst.Vars, src.Vars)
 	dst.TokenSchema = mergeMap(dst.TokenSchema, src.TokenSchema)
 	dst.VarSchema = mergeMap(dst.VarSchema, src.VarSchema)
+	dst.Assets = mergeMap(dst.Assets, src.Assets)
 	if len(src.Fonts) > 0 {
 		dst.Fonts = append(dst.Fonts, src.Fonts...)
 	}
@@ -284,6 +305,9 @@ func mergeCover(dst, src *Cover) *Cover {
 	out := *dst
 	out.Enabled = pick(out.Enabled, src.Enabled)
 	out.Break = pick(out.Break, src.Break)
+	out.Bleed = pick(out.Bleed, src.Bleed)
+	out.Logo = pick(out.Logo, src.Logo)
+	out.LogoWidth = pick(out.LogoWidth, src.LogoWidth)
 	return &out
 }
 
@@ -302,6 +326,8 @@ func mergeBand(dst, src *Band) *Band {
 	out.Rule = pick(out.Rule, src.Rule)
 	out.FontSize = pick(out.FontSize, src.FontSize)
 	out.Color = pick(out.Color, src.Color)
+	out.Logo = pick(out.Logo, src.Logo)
+	out.LogoHeight = pick(out.LogoHeight, src.LogoHeight)
 	return &out
 }
 
