@@ -86,17 +86,29 @@ export class SettingsTab extends PluginSettingTab {
           {
             name: t("set.saveAsFormat"),
             desc: t("set.saveAsFormatDesc"),
-            // Obsidian calls action() again on every re-render, so this has to
-            // be idempotent: without emptying first, each refresh appends
-            // another button and they pile up.
-            action: (el) => {
-              el.empty();
-              el.createEl("button", { text: t("pack.save") }).addEventListener("click", () =>
-                this.plugin.promptSaveAsFormat(),
-              );
-            },
+            action: () => this.plugin.promptSaveAsFormat(),
             // Greyed out with nothing to save, rather than a click that scolds.
             disabled: () => !this.hasOverrides(this.plugin.settings.theme),
+          },
+          {
+            name: t("set.formatFiles"),
+            desc: t("set.formatFilesDesc"),
+            render: (setting) => {
+              const id = this.plugin.settings.theme;
+              setting.controlEl.empty();
+              setting
+                .addButton((b) =>
+                  b
+                    .setButtonText(t("set.import"))
+                    .onClick(() => this.plugin.pickFormatFile(() => this.update())),
+                )
+                .addButton((b) =>
+                  b
+                    .setButtonText(t("set.exportZip"))
+                    .setDisabled(!this.plugin.isOwnFormat(id))
+                    .onClick(() => void this.plugin.exportFormat(id)),
+                );
+            },
           },
           {
             name: t("set.openWhenDone"),
@@ -176,13 +188,7 @@ export class SettingsTab extends PluginSettingTab {
       if (i === groups.length - 1) {
         items.push({
           name: t("set.resetAll"),
-          action: (el) => {
-            el.empty();
-            el.createEl("button", { text: t("set.resetAll"), cls: "mod-destructive" })
-              .addEventListener("click", () => {
-                void this.resetLayer(theme.id, layer);
-              });
-          },
+          action: () => void this.resetLayer(theme.id, layer),
           disabled: () => {
             const map =
               layer === "tokens"

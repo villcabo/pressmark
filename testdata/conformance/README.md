@@ -17,7 +17,7 @@ implementaciones o el contrato está roto.
 {
   "name": "...",
   "why": "qué regla del contrato verifica este caso",
-  "packs": { "<id>": { "json": { ... }, "css": "..." } },
+  "packs": { "<id>": { "json": { ... }, "css": "...", "files": { "img/logo.svg": "..." } } },
   "load": "<id a resolver>",
   "expect": { "chain": [...], "tokens": {...}, "page": {...}, "css": "..." }
   // o bien:
@@ -28,3 +28,6 @@ implementaciones o el contrato está roto.
 `expect` es **parcial**: solo se comparan las claves presentes. `css` se compara
 normalizando espacios en blanco, porque cada implementación arma los comentarios
 separadores a su manera.
+
+`document.json` sigue la misma idea para el documento armado: qué debe contener
+(`contains`), qué no (`lacks`) y el HTML exacto de `header` y `footer`.

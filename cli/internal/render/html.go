@@ -92,13 +92,15 @@ type Doc struct {
 	Body     []byte
 	Lang     string // BCP-47 tag for the <html lang> attribute
 	Theme    *theme.Resolved
-	FontCSS  string // @font-face for bundled fonts, if any
-	ScriptJS string // embedded mermaid.js, only when the document has diagrams
+	Vars     map[string]string // theme vars and frontmatter, for the bands
+	ScriptJS string            // embedded mermaid.js, only when the document has diagrams
 }
 
 // HTML assembles the complete document handed to Chrome.
-func HTML(d Doc) []byte {
+func HTML(d Doc) ([]byte, error) {
 	var sb bytes.Buffer
+	cover := d.Theme.Cover != nil && isTrue(d.Theme.Cover.Enabled) && OpensWithCover(d.Body)
+	bleed := cover && isTrue(d.Theme.Cover.Bleed)
 	// The lang attribute drives hyphenation and quote shaping in the print
 	// engine. Hardcoding one language gets those wrong for every other.
 	lang := d.Lang
@@ -119,9 +121,9 @@ func HTML(d Doc) []byte {
 	sb.WriteString(TokensCSS(d.Theme.Tokens))
 	sb.WriteString("</style>\n")
 
-	if d.FontCSS != "" {
+	if d.Theme.FontCSS != "" {
 		sb.WriteString("<style>\n")
-		sb.WriteString(d.FontCSS)
+		sb.WriteString(d.Theme.FontCSS)
 		sb.WriteString("</style>\n")
 	}
 
@@ -129,6 +131,16 @@ func HTML(d Doc) []byte {
 	sb.WriteString(d.Theme.CSS)
 	sb.WriteString("\n")
 	sb.WriteString(CoverCSS(d.Theme.Cover))
+	if UsesMarginBoxes(d.Theme) {
+		bands, err := MarginBoxCSS(d.Theme, d.Vars, d.Title, lang)
+		if err != nil {
+			return nil, err
+		}
+		sb.WriteString(bands)
+	}
+	if bleed {
+		sb.WriteString(BleedCSS(d.Theme))
+	}
 	sb.WriteString("</style>\n")
 
 	if d.ScriptJS != "" {
@@ -140,10 +152,21 @@ func HTML(d Doc) []byte {
 	}
 
 	sb.WriteString("</head>\n<body>\n")
-	fmt.Fprintf(&sb, "<article class=%q>\n", Wrapper)
+	class := Wrapper
+	if bleed {
+		class += " " + Bleed
+	}
+	fmt.Fprintf(&sb, "<article class=%q>\n", class)
+	if cover {
+		logo, err := coverLogo(d.Theme)
+		if err != nil {
+			return nil, err
+		}
+		sb.WriteString(logo)
+	}
 	sb.Write(d.Body)
 	sb.WriteString("\n</article>\n</body>\n</html>\n")
-	return sb.Bytes()
+	return sb.Bytes(), nil
 }
 
 // Title extracts the title from the markdown's first h1. Used for {{title}}

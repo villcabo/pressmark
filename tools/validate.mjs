@@ -3,17 +3,24 @@
  * Validates every theme.json against theme.schema.json and against the token
  * contract. Runs in CI: an invalid theme pack reaches neither the CLI nor the
  * plugin.
+ *
+ * With a folder as argument it checks the packs in there instead, so a pack kept
+ * outside this repository gets the same review: node tools/validate.mjs <folder>
  */
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv";
 
-const T = join(dirname(fileURLToPath(import.meta.url)), "..", "themes");
+const BUILT_IN = join(dirname(fileURLToPath(import.meta.url)), "..", "themes");
+const T = process.argv[2] ?? BUILT_IN;
+
+/** Every bundled file is inlined into every PDF, so a heavy pack is felt. */
+const HEAVY_BYTES = 2 * 1024 * 1024;
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
 
-const schema = read(join(T, "theme.schema.json"));
-const base = read(join(T, "_base", "theme.json"));
+const schema = read(join(BUILT_IN, "theme.schema.json"));
+const base = read(join(BUILT_IN, "_base", "theme.json"));
 const declarados = new Set(Object.keys(base.tokenSchema ?? {}));
 
 const ajv = new Ajv({ allErrors: true, strict: false });
@@ -57,8 +64,18 @@ for (const name of dirs) {
   }
 
   const parent = "extends" in t ? t.extends : "_base";
-  if (parent !== null && !existsSync(join(T, parent))) {
+  if (parent !== null && ![T, BUILT_IN].some((d) => existsSync(join(d, parent)))) {
     errors.push(`${name}: extends "${parent}" does not exist`);
+  }
+
+  const bundled = [...Object.values(t.assets ?? {}), ...(t.fonts ?? []).flatMap((f) => f.files)];
+  const missing = bundled.filter((f) => !existsSync(join(d, f)));
+  if (missing.length) errors.push(`${name}: files that do not exist: ${missing.join(", ")}`);
+  const bytes = bundled
+    .filter((f) => !missing.includes(f))
+    .reduce((sum, f) => sum + statSync(join(d, f)).size, 0);
+  if (bytes > HEAVY_BYTES) {
+    console.warn(`  ! ${name}: bundles ${(bytes / 1024 / 1024).toFixed(1)} MB of images and fonts`);
   }
 
   // Page geometry and the palette live ONLY in theme.json.

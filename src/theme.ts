@@ -12,6 +12,7 @@
  */
 
 import type { Localized } from "./locale";
+import { dataURI, fontFaceCSS } from "./assets";
 
 export const BASE_ID = "_base";
 
@@ -39,6 +40,11 @@ export interface Page {
 export interface Cover {
   enabled?: boolean;
   break?: "page" | "none";
+  /** Paints the cover edge to edge, with no page margin, header or footer. */
+  bleed?: boolean;
+  /** Name of an entry in `assets`, drawn above the title. */
+  logo?: string;
+  logoWidth?: string;
 }
 
 export interface Band {
@@ -49,6 +55,16 @@ export interface Band {
   rule?: boolean;
   fontSize?: string;
   color?: string;
+  /** Name of an entry in `assets`. It takes the left slot, replacing its text. */
+  logo?: string;
+  logoHeight?: string;
+}
+
+export interface Font {
+  family: string;
+  weight?: string | number;
+  style?: "normal" | "italic";
+  files: string[];
 }
 
 export interface TokenDef {
@@ -75,16 +91,23 @@ export interface Theme {
   footer?: Band;
   vars?: Record<string, Localized>;
   varSchema?: Record<string, TokenDef>;
+  /** Images by name. Paths in a pack; data URIs once resolved. */
+  assets?: Record<string, string>;
+  fonts?: Font[];
 }
 
 export interface Resolved extends Theme {
   css: string;
+  /** The @font-face rules for every bundled font in the chain, files inlined. */
+  fontCSS: string;
   chain: string[];
 }
 
 /** Theme pack source. Returns null if the file doesn't exist. */
 export interface ThemeFS {
   read(path: string): Promise<string | null>;
+  /** Absent in sources that only hold text, such as the embedded packs. */
+  readBinary?(path: string): Promise<Uint8Array | null>;
   list?(): Promise<string[]>;
 }
 
@@ -139,10 +162,16 @@ export async function load(fs: ThemeFS, id: string): Promise<Resolved> {
 
   const out = { chain: [] as string[] } as Resolved;
   const parts: string[] = [];
+  const fontParts: string[] = [];
 
   for (const t of chain) {
     out.chain.push(t.id);
-    merge(out, t);
+    const assets: Record<string, string> = {};
+    for (const [name, file] of Object.entries(t.assets ?? {})) {
+      assets[name] = await dataURI(fs, t.id, file);
+    }
+    merge(out, { ...t, assets: t.assets && assets });
+    fontParts.push(await fontFaceCSS(fs, t.id, t.fonts));
 
     const css = await fs.read(`${t.id}/theme.css`);
     if (css === null) {
@@ -151,6 +180,7 @@ export async function load(fs: ThemeFS, id: string): Promise<Resolved> {
     parts.push(`/* ── ${t.id} ── */\n${css}`);
   }
   out.css = parts.join("\n");
+  out.fontCSS = fontParts.join("");
 
   // The identity is the requested theme's, not the ancestor's.
   const last = chain[chain.length - 1]!;
@@ -168,6 +198,8 @@ function merge(dst: Resolved, src: Theme): void {
   dst.vars = mergeMap(dst.vars, src.vars);
   dst.tokenSchema = mergeMap(dst.tokenSchema, src.tokenSchema);
   dst.varSchema = mergeMap(dst.varSchema, src.varSchema);
+  dst.assets = mergeMap(dst.assets, src.assets);
+  if (src.fonts) dst.fonts = [...(dst.fonts ?? []), ...src.fonts];
   dst.page = mergePage(dst.page, src.page);
   dst.cover = mergeShallow(dst.cover, src.cover);
   dst.header = mergeShallow(dst.header, src.header);

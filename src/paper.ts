@@ -7,6 +7,7 @@
  * test goes in a module that does not touch Obsidian.
  */
 import type { Page, Resolved } from "./theme";
+import { usesMarginBoxes } from "./document";
 
 export interface PrintOptions {
   landscape: boolean;
@@ -88,7 +89,8 @@ export function printOptionsFor(t: Resolved, header: string, footer: string): Pr
       left: toInches(m?.left),
       right: toInches(m?.right),
     },
-    displayHeaderFooter: Boolean(t.header?.enabled || t.footer?.enabled),
+    displayHeaderFooter:
+      !usesMarginBoxes(t) && Boolean(t.header?.enabled || t.footer?.enabled),
     headerTemplate: header,
     footerTemplate: footer,
   };

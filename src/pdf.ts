@@ -89,7 +89,7 @@ export async function generate(
 }
 
 /**
- * Asks the user where the PDF goes.
+ * Asks the user where the file goes.
  *
  * Returns null when the dialog is cancelled, which has to cancel the export —
  * not fall back to some default location the user did not pick.
@@ -97,12 +97,17 @@ export async function generate(
 export async function askWhereToSave(
   suggestedName: string,
   startIn: string,
+  type: { title: string; name: string; extension: string } = {
+    title: "Export to PDF",
+    name: "PDF",
+    extension: "pdf",
+  },
 ): Promise<string | null> {
   const remote = requireRemote();
   const { canceled, filePath } = await remote.dialog.showSaveDialog({
-    title: "Export to PDF",
-    defaultPath: `${startIn}/${sanitizeFileName(suggestedName)}.pdf`,
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
+    title: type.title,
+    defaultPath: `${startIn}/${sanitizeFileName(suggestedName)}.${type.extension}`,
+    filters: [{ name: type.name, extensions: [type.extension] }],
     properties: ["createDirectory", "showOverwriteConfirmation"],
   });
   if (canceled || !filePath) return null;
@@ -110,14 +115,14 @@ export async function askWhereToSave(
 }
 
 /**
- * Writes the PDF where the user chose.
+ * Writes the file where the user chose.
  *
  * This is the plugin's one write outside the vault, and it is deliberate: the
  * destination came from a system save dialog the user just filled in. The Vault
  * API cannot reach outside the vault, so there is no way to honour that choice
  * without it.
  */
-export async function writePdf(path: string, bytes: Uint8Array): Promise<void> {
+export async function writeExported(path: string, bytes: Uint8Array): Promise<void> {
   await writeFile(path, bytes);
 }
 

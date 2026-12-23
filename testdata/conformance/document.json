@@ -1,0 +1,313 @@
+{
+  "lang": "es",
+  "vars": {
+    "known": "yes",
+    "fm.system": "PGW"
+  },
+  "cases": [
+    {
+      "name": "a full-bleed cover",
+      "why": "The cover is a named page without margin, and the bands skip it.",
+      "theme": {
+        "id": "b",
+        "name": "b",
+        "version": "1.0.0",
+        "assets": {
+          "logo": "data:image/svg+xml;base64,AAAA"
+        },
+        "page": {
+          "margin": {
+            "left": "20mm",
+            "right": "15mm"
+          }
+        },
+        "cover": {
+          "enabled": true,
+          "break": "page",
+          "bleed": true,
+          "logo": "logo",
+          "logoWidth": "60mm"
+        },
+        "header": {
+          "enabled": true,
+          "logo": "logo",
+          "logoHeight": "7mm",
+          "right": "{{title}}"
+        },
+        "footer": {
+          "enabled": true,
+          "left": "{{fm.system}}",
+          "right": {
+            "en": "Page {{page}} of {{pages}}",
+            "es": "Página {{page}} de {{pages}}"
+          },
+          "rule": true
+        }
+      },
+      "body": "<h1>T</h1>\n<p>meta</p>\n<hr>\n<h2>One</h2>",
+      "contains": [
+        "<article class=\"pm-doc pm-bleed\">",
+        "<img class=\"pm-cover-logo\" alt=\"\" src=\"data:image/svg+xml;base64,AAAA\" style=\"display:block;width:60mm\">\n<h1>T</h1>",
+        "@page pm-cover { margin: 0;",
+        "margin-left: 20mm !important; margin-right: 15mm !important;",
+        "calc(100% - 20mm - 15mm)",
+        "@bottom-right { content: \"Página \" counter(page) \" de \" counter(pages); text-align: right;",
+        "@bottom-left { content: \"PGW\";",
+        "no-repeat left bottom / auto 7mm"
+      ],
+      "title": "A \"b\" </style>"
+    },
+    {
+      "name": "without the closing hr there is no full-bleed cover",
+      "why": "Nothing says where the cover ends, so the first section would end up on the colored page.",
+      "theme": {
+        "id": "b",
+        "name": "b",
+        "version": "1.0.0",
+        "assets": {
+          "logo": "data:image/svg+xml;base64,AAAA"
+        },
+        "page": {
+          "margin": {
+            "left": "20mm",
+            "right": "15mm"
+          }
+        },
+        "cover": {
+          "enabled": true,
+          "break": "page",
+          "bleed": true,
+          "logo": "logo",
+          "logoWidth": "60mm"
+        },
+        "header": {
+          "enabled": true,
+          "logo": "logo",
+          "logoHeight": "7mm",
+          "right": "{{title}}"
+        },
+        "footer": {
+          "enabled": true,
+          "left": "{{fm.system}}",
+          "right": {
+            "en": "Page {{page}} of {{pages}}",
+            "es": "Página {{page}} de {{pages}}"
+          },
+          "rule": true
+        }
+      },
+      "body": "<h1>T</h1>\n<p>x</p>\n<h2>One</h2>\n<hr>",
+      "contains": [
+        "<article class=\"pm-doc\">",
+        "@bottom-right { content: \"Página \""
+      ],
+      "lacks": [
+        "@page pm-cover",
+        "<img"
+      ],
+      "title": "A \"b\" </style>"
+    },
+    {
+      "name": "the cover switched off keeps the bands",
+      "why": "The bands depend on the theme, so they look the same with and without a cover.",
+      "theme": {
+        "id": "b",
+        "name": "b",
+        "version": "1.0.0",
+        "assets": {
+          "logo": "data:image/svg+xml;base64,AAAA"
+        },
+        "page": {
+          "margin": {
+            "left": "20mm",
+            "right": "15mm"
+          }
+        },
+        "cover": {
+          "enabled": false,
+          "break": "page",
+          "bleed": true,
+          "logo": "logo",
+          "logoWidth": "60mm"
+        },
+        "header": {
+          "enabled": true,
+          "logo": "logo",
+          "logoHeight": "7mm",
+          "right": "{{title}}"
+        },
+        "footer": {
+          "enabled": true,
+          "left": "{{fm.system}}",
+          "right": {
+            "en": "Page {{page}} of {{pages}}",
+            "es": "Página {{page}} de {{pages}}"
+          },
+          "rule": true
+        }
+      },
+      "body": "<h1>T</h1>\n<p>meta</p>\n<hr>\n<h2>One</h2>",
+      "contains": [
+        "@bottom-right"
+      ],
+      "lacks": [
+        "@page pm-cover",
+        "<img"
+      ],
+      "title": "A \"b\" </style>"
+    },
+    {
+      "name": "a logo on a regular cover",
+      "why": "The logo does not need a full-bleed cover, and the bands stay as print templates.",
+      "theme": {
+        "id": "b",
+        "name": "b",
+        "version": "1.0.0",
+        "assets": {
+          "logo": "data:image/svg+xml;base64,AAAA"
+        },
+        "page": {
+          "margin": {
+            "left": "20mm",
+            "right": "15mm"
+          }
+        },
+        "cover": {
+          "enabled": true,
+          "break": "page",
+          "logo": "logo",
+          "logoWidth": "60mm"
+        },
+        "header": {
+          "enabled": true,
+          "logo": "logo",
+          "logoHeight": "7mm",
+          "right": "{{title}}"
+        },
+        "footer": {
+          "enabled": true,
+          "left": "{{fm.system}}",
+          "right": {
+            "en": "Page {{page}} of {{pages}}",
+            "es": "Página {{page}} de {{pages}}"
+          },
+          "rule": true
+        }
+      },
+      "body": "<h1>T</h1>\n<p>meta</p>\n<hr>\n<h2>One</h2>",
+      "contains": [
+        "<img class=\"pm-cover-logo\""
+      ],
+      "lacks": [
+        "pm-bleed",
+        "@bottom-right"
+      ],
+      "header": "<div style=\"width:100%;box-sizing:border-box;font-family:'Inter','Segoe UI',sans-serif;font-size:7pt;color:#8a9099;padding:0 15mm 0 20mm;display:flex;justify-content:space-between;align-items:center;\"><span><img src=\"data:image/svg+xml;base64,AAAA\" style=\"height:7mm\"></span><span></span><span>A &lt;/style&gt;</span></div>",
+      "title": "A </style>"
+    },
+    {
+      "name": "a title cannot close the style element",
+      "why": "In a full-bleed theme the title ends up inside CSS: quotes and < have to be escaped.",
+      "theme": {
+        "id": "b",
+        "name": "b",
+        "version": "1.0.0",
+        "assets": {
+          "logo": "data:image/svg+xml;base64,AAAA"
+        },
+        "page": {
+          "margin": {
+            "left": "20mm",
+            "right": "15mm"
+          }
+        },
+        "cover": {
+          "enabled": true,
+          "break": "page",
+          "bleed": true,
+          "logo": "logo",
+          "logoWidth": "60mm"
+        },
+        "header": {
+          "enabled": true,
+          "logo": "logo",
+          "logoHeight": "7mm",
+          "right": "{{title}}"
+        },
+        "footer": {
+          "enabled": true,
+          "left": "{{fm.system}}",
+          "right": {
+            "en": "Page {{page}} of {{pages}}",
+            "es": "Página {{page}} de {{pages}}"
+          },
+          "rule": true
+        }
+      },
+      "body": "<h1>T</h1>\n<p>meta</p>\n<hr>\n<h2>One</h2>",
+      "contains": [
+        "content: \"A \\22 b\\22  \\3c /style>\";"
+      ],
+      "title": "A \"b\" </style>"
+    },
+    {
+      "name": "frontmatter fields in a band",
+      "why": "A missing field prints nothing, an unknown var stays visible so its author notices.",
+      "theme": {
+        "id": "f",
+        "name": "f",
+        "version": "1.0.0",
+        "footer": {
+          "enabled": true,
+          "left": "{{fm.system}}|{{fm.none}}|{{vars.known}}|{{vars.unknown}}"
+        }
+      },
+      "body": "<p>x</p>",
+      "contains": [
+        "<html lang=\"es\">"
+      ],
+      "footer": "<div style=\"width:100%;box-sizing:border-box;font-family:'Inter','Segoe UI',sans-serif;font-size:7pt;color:#8a9099;padding:0 0 0 0;display:flex;justify-content:space-between;align-items:center;\"><span>PGW||yes|{{vars.unknown}}</span><span></span><span></span></div>",
+      "title": "A \"b\" </style>"
+    },
+    {
+      "name": "a logo that is not in assets is an error",
+      "why": "A misspelled name must not print a document without its brand.",
+      "theme": {
+        "id": "b",
+        "name": "b",
+        "version": "1.0.0",
+        "assets": {
+          "logo": "data:image/svg+xml;base64,AAAA"
+        },
+        "page": {
+          "margin": {
+            "left": "20mm",
+            "right": "15mm"
+          }
+        },
+        "cover": {
+          "enabled": true,
+          "logo": "nope"
+        },
+        "header": {
+          "enabled": true,
+          "logo": "logo",
+          "logoHeight": "7mm",
+          "right": "{{title}}"
+        },
+        "footer": {
+          "enabled": true,
+          "left": "{{fm.system}}",
+          "right": {
+            "en": "Page {{page}} of {{pages}}",
+            "es": "Página {{page}} de {{pages}}"
+          },
+          "rule": true
+        }
+      },
+      "body": "<h1>T</h1>\n<p>meta</p>\n<hr>\n<h2>One</h2>",
+      "expectError": "logo \"nope\" is not declared",
+      "title": "A \"b\" </style>"
+    }
+  ]
+}

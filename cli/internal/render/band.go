@@ -16,50 +16,39 @@ import (
 // We inject the side margin ourselves from page.margin. That's the whole
 // point: in the old format it was hand-written in the template and ended up
 // 1mm off from the body across the 6 themes.
-func BandHTML(b *theme.Band, m *theme.Margin, vars map[string]string, title, locale string) string {
-	if b == nil || b.Enabled == nil || !*b.Enabled {
-		return "<span></span>" // Chrome requires something; a real empty string breaks it
+func BandHTML(t *theme.Resolved, b *theme.Band, vars map[string]string, title, locale string) (string, error) {
+	if b == nil || !isTrue(b.Enabled) {
+		return "<span></span>", nil // Chrome requires something; a real empty string breaks it
+	}
+	logo, err := assetURI(t, b.Logo)
+	if err != nil {
+		return "", err
 	}
 
-	left, right := "0", "0"
-	if m != nil {
-		if m.Left != nil {
-			left = *m.Left
-		}
-		if m.Right != nil {
-			right = *m.Right
-		}
-	}
-
-	size := "7pt"
-	if b.FontSize != nil {
-		size = *b.FontSize
-	}
-	color := "#8a9099"
-	if b.Color != nil {
-		color = *b.Color
-	}
-
+	left, right := sideMargins(t, "0")
 	var sb strings.Builder
 	fmt.Fprintf(&sb, `<div style="width:100%%;box-sizing:border-box;`+
 		`font-family:'Inter','Segoe UI',sans-serif;font-size:%s;color:%s;`+
 		`padding:0 %s 0 %s;display:flex;justify-content:space-between;align-items:center;`,
-		size, color, right, left)
-	if b.Rule != nil && *b.Rule {
+		or(b.FontSize, "7pt"), or(b.Color, "#8a9099"), right, left)
+	if isTrue(b.Rule) {
 		sb.WriteString("border-top:0.5pt solid #e4e7ea;padding-top:2mm;")
 	}
 	sb.WriteString(`">`)
 
 	// Always three slots, even if empty: otherwise flex throws the centering off.
-	for _, s := range []*theme.Localized{b.Left, b.Center, b.Right} {
+	for i, s := range []*theme.Localized{b.Left, b.Center, b.Right} {
 		sb.WriteString("<span>")
-		if s != nil {
-			sb.WriteString(expand(s.Resolve(locale), vars, title))
+		switch {
+		case i == 0 && logo != "":
+			fmt.Fprintf(&sb, `<img src="%s" style="height:%s">`, logo, or(b.LogoHeight, "8mm"))
+		case s != nil:
+			sb.WriteString(templateContent(slotParts(s.Resolve(locale), vars, title)))
 		}
 		sb.WriteString("</span>")
 	}
 	sb.WriteString("</div>")
-	return sb.String()
+	return sb.String(), nil
 }
 
 // MergeVars joins the theme's vars with the frontmatter fields, which become
@@ -77,18 +66,17 @@ func MergeVars(vars map[string]theme.Localized, fm map[string]string, locale str
 	return out
 }
 
-// expand resolves the placeholders. pageNumber/totalPages/title/date are
-// classes that Chrome fills in on its own; everything else comes from vars.
-func expand(s string, vars map[string]string, title string) string {
-	rep := []string{
-		"{{page}}", `<span class="pageNumber"></span>`,
-		"{{pages}}", `<span class="totalPages"></span>`,
-		"{{date}}", `<span class="date"></span>`,
-		"{{title}}", html.EscapeString(title),
-		"{{file}}", `<span class="url"></span>`,
+// templateContent writes the parts for a printToPDF template. Chrome fills in
+// the elements carrying these classes on its own.
+func templateContent(parts []slotPart) string {
+	classes := map[string]string{"page": "pageNumber", "pages": "totalPages", "date": "date", "file": "url"}
+	var sb strings.Builder
+	for _, p := range parts {
+		if p.field == "" {
+			sb.WriteString(html.EscapeString(p.text))
+			continue
+		}
+		fmt.Fprintf(&sb, `<span class="%s"></span>`, classes[p.field])
 	}
-	for k, v := range vars {
-		rep = append(rep, "{{vars."+k+"}}", html.EscapeString(v))
-	}
-	return strings.NewReplacer(rep...).Replace(s)
+	return sb.String()
 }

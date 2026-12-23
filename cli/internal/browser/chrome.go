@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/chromedp/cdproto/page"
@@ -147,12 +146,4 @@ func AwaitJS(expr string) chromedp.Action {
 	return chromedp.Evaluate(expr, nil, func(p *runtime.EvaluateParams) *runtime.EvaluateParams {
 		return p.WithAwaitPromise(true)
 	})
-}
-
-// BandOrEmpty: Chrome blows up with an empty template, so it needs something.
-func BandOrEmpty(s string) string {
-	if strings.TrimSpace(s) == "" {
-		return "<span></span>"
-	}
-	return s
 }

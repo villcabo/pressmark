@@ -178,6 +178,19 @@
           ],
           "default": "page",
           "description": "Si el primer <hr> fuerza salto de pagina."
+        },
+        "bleed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Paints the cover edge to edge: no page margin, header or footer on it. The color comes from the cover-bg token, or accent if the pack has none."
+        },
+        "logo": {
+          "type": "string",
+          "description": "Name of an entry in assets, drawn above the title."
+        },
+        "logoWidth": {
+          "type": "string",
+          "default": "50mm"
         }
       }
     },
@@ -226,6 +239,13 @@
             "$ref": "#/definitions/localized"
           }
         }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "description": "Images by name, as paths relative to the pack folder (svg, png, jpg, webp). They are inlined when printing, so the pack stays a folder anyone can copy.",
+      "additionalProperties": {
+        "type": "string"
       }
     },
     "fonts": {
@@ -297,6 +317,14 @@
         },
         "color": {
           "type": "string"
+        },
+        "logo": {
+          "type": "string",
+          "description": "Name of an entry in assets. It takes the left slot, replacing its text."
+        },
+        "logoHeight": {
+          "type": "string",
+          "default": "8mm"
         }
       }
     },

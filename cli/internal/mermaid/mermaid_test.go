@@ -1,6 +1,9 @@
 package mermaid
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestExtract(t *testing.T) {
 	cases := []struct {
@@ -24,5 +27,11 @@ A--&gt;B</pre>`, true},
 		if found != c.found {
 			t.Errorf("%s: found=%v, expected %v", c.name, found, c.found)
 		}
+	}
+}
+
+func TestLibraryDoesNotDrawOnItsOwn(t *testing.T) {
+	if !strings.HasSuffix(LibJS(), "mermaid.initialize({ startOnLoad: false });") {
+		t.Error("the diagrams would be drawn before InitJS sets the palette")
 	}
 }

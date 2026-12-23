@@ -31,6 +31,8 @@ CLI is how you use it everywhere else.
   paragraph or table that follows it, and the first `---`.
 - **Multilingual**: the interface and the document text follow Obsidian's
   language. English and Spanish included.
+- **Your logo and your fonts inside the pack**, and covers painted edge to edge.
+- **Packs as a single `.zip`** to import, export and hand to someone else.
 - **Your own theme packs**, kept inside the vault at
   `.obsidian/pressmark/themes/`.
 
@@ -90,6 +92,7 @@ make build                                  # -> dist/pressmark
 pressmark report.md                         # PDF next to the .md
 pressmark report.md --theme technical       # another format
 pressmark reports/ --theme note --letter    # a whole folder
+pressmark report.md --themes brand.zip --theme brand   # a pack in a .zip
 pressmark --list                            # available formats
 ```
 

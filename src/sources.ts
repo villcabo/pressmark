@@ -46,6 +46,11 @@ export function vaultFS(vault: Vault, folder = ""): ThemeFS {
         return null;
       }
     },
+    readBinary: async (path) => {
+      const p = normalizePath(`${base}/${path}`);
+      if (!(await vault.adapter.exists(p))) return null;
+      return new Uint8Array(await vault.adapter.readBinary(p));
+    },
     list: async () => {
       const p = normalizePath(base);
       try {
@@ -71,6 +76,13 @@ export function overlay(...layers: ThemeFS[]): ThemeFS {
     read: async (path) => {
       for (const c of layers) {
         const v = await c.read(path);
+        if (v !== null) return v;
+      }
+      return null;
+    },
+    readBinary: async (path) => {
+      for (const c of layers) {
+        const v = (await c.readBinary?.(path)) ?? null;
         if (v !== null) return v;
       }
       return null;

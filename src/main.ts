@@ -25,14 +25,18 @@ import {
   splitFrontmatter,
   titleFor,
 } from "./render";
-import { askWhereToSave, generate, printOptionsFor, writePdf } from "./pdf";
+import { askWhereToSave, generate, printOptionsFor, writeExported } from "./pdf";
 import { applyOptions, ExportModal, type ExportOptions } from "./export-modal";
 import { SettingsTab } from "./settings";
 import { NameModal } from "./name-modal";
 import { DESIGNER_VIEW, DesignerView } from "./designer";
 import { buildThemePack, starterCSS } from "./pack";
+import { packFS, unzipPack, zipPack, type PackFiles } from "./zip";
+import { confirm } from "./confirm-modal";
+import { EMBEDDED } from "./themes.generated";
 import { DEFAULT_SETTINGS, type Settings } from "./config";
 import { migrateSettings } from "./migrate";
+import { resolve } from "./locale";
 import { initLanguage, language, t } from "./i18n";
 
 export default class PressmarkPlugin extends Plugin {
@@ -109,6 +113,22 @@ export default class PressmarkPlugin extends Plugin {
       id: "save-as-format",
       name: t("cmd.saveAsFormat"),
       callback: () => this.promptSaveAsFormat(),
+    });
+
+    this.addCommand({
+      id: "import-format",
+      name: t("cmd.importFormat"),
+      callback: () => this.pickFormatFile(),
+    });
+
+    this.addCommand({
+      id: "export-format",
+      name: t("cmd.exportFormat"),
+      checkCallback: (checking) => {
+        if (!this.isOwnFormat(this.settings.theme)) return false;
+        if (!checking) void this.exportFormat(this.settings.theme);
+        return true;
+      },
     });
 
     this.registerEvent(
@@ -203,6 +223,90 @@ export default class PressmarkPlugin extends Plugin {
       console.error("pressmark:", e);
       new Notice(t("pack.saveError", { e: e instanceof Error ? e.message : String(e) }));
     }
+  }
+
+  /** Whether the format lives in the vault, rather than inside the plugin. */
+  isOwnFormat(id: string): boolean {
+    return this.themeIds.includes(id) && !(`${id}/theme.json` in EMBEDDED);
+  }
+
+  /** Lets the user pick a .zip and installs the format it holds. */
+  pickFormatFile(onDone?: () => void): void {
+    const input = createEl("input", { type: "file", attr: { accept: ".zip" } });
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (file) void file.arrayBuffer().then((b) => this.importFormat(new Uint8Array(b))).then(onDone);
+    });
+    input.click();
+  }
+
+  async importFormat(zip: Uint8Array): Promise<void> {
+    try {
+      const { id, files } = unzipPack(zip);
+      if (`${id}/theme.json` in EMBEDDED) throw new Error(t("pack.idBuiltIn", { id }));
+
+      // Resolved from memory first: a pack that would not load, or that extends
+      // one this vault does not have, must not leave files behind.
+      const { name } = await load(overlay(packFS(id, files), this.packs), id);
+
+      const adapter = this.app.vault.adapter;
+      const dir = normalizePath(`${userThemesFolder(this.app.vault)}/${id}`);
+      if (await adapter.exists(dir)) {
+        const replace = await confirm(
+          this.app,
+          t("pack.replaceTitle"),
+          t("pack.replaceDesc", { id }),
+          t("pack.replace"),
+        );
+        if (!replace) return;
+        await adapter.rmdir(dir, true);
+      }
+      for (const [file, bytes] of Object.entries(files)) {
+        const path = normalizePath(`${dir}/${file}`);
+        await adapter.mkdir(path.slice(0, path.lastIndexOf("/")));
+        await adapter.writeBinary(path, new Uint8Array(bytes).buffer);
+      }
+
+      this.settings.theme = id;
+      await this.saveSettings();
+      this.themeIds = await this.availableThemes();
+      await this.refreshActiveTheme();
+      new Notice(t("pack.imported", { name: resolve(name, language()) }));
+    } catch (e) {
+      console.error("pressmark:", e);
+      new Notice(t("pack.importError", { e: e instanceof Error ? e.message : String(e) }));
+    }
+  }
+
+  async exportFormat(id: string): Promise<void> {
+    try {
+      const files = await this.readPack(normalizePath(`${userThemesFolder(this.app.vault)}/${id}`));
+      const destination = await askWhereToSave(id, this.settings.lastDirectory, {
+        title: t("cmd.exportFormat"),
+        name: "ZIP",
+        extension: "zip",
+      });
+      if (destination === null) return;
+      await writeExported(destination, zipPack(id, files));
+      new Notice(`✓ ${destination}`);
+    } catch (e) {
+      console.error("pressmark:", e);
+      new Notice(t("notice.exportError", { e: e instanceof Error ? e.message : String(e) }));
+    }
+  }
+
+  private async readPack(root: string): Promise<PackFiles> {
+    const adapter = this.app.vault.adapter;
+    const files: PackFiles = {};
+    const pending = [root];
+    for (let dir = pending.pop(); dir !== undefined; dir = pending.pop()) {
+      const found = await adapter.list(dir);
+      pending.push(...found.folders);
+      for (const path of found.files) {
+        files[path.slice(root.length + 1)] = new Uint8Array(await adapter.readBinary(path));
+      }
+    }
+    return files;
   }
 
   /** Reloads the cached theme. Cheap: the packs are embedded or in the vault. */
@@ -329,13 +433,12 @@ export default class PressmarkPlugin extends Plugin {
     bodyHTML: string,
     fm: Record<string, string> | null = this.fm,
   ): Promise<Uint8Array> {
-    const html = documentHTML(title, bodyHTML, theme);
-    const m = theme.page?.margin;
     const vars = mergeVars(theme.vars, fm, language());
+    const html = documentHTML({ title, body: bodyHTML, theme, lang: language(), vars });
     const opts = printOptionsFor(
       theme,
-      bandHTML(theme.header, m, vars, title, language()),
-      bandHTML(theme.footer, m, vars, title, language()),
+      bandHTML(theme, theme.header, vars, title, language()),
+      bandHTML(theme, theme.footer, vars, title, language()),
     );
     return generate(html, opts, this.app.vault);
   }
@@ -379,7 +482,7 @@ export default class PressmarkPlugin extends Plugin {
       // byteLength, so a Node Buffer that is a view into a larger shared pool
       // still writes only its own bytes. It is `.buffer` that would hand over
       // the whole pool — the bug that used to need bytesOf() to work around.
-      await writePdf(destination, pdf);
+      await writeExported(destination, pdf);
 
       this.settings.lastDirectory = destination.slice(0, destination.lastIndexOf("/"));
       void this.saveSettings();

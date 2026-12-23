@@ -22,8 +22,9 @@ type caso struct {
 	Name  string `json:"name"`
 	Why   string `json:"why"`
 	Packs map[string]struct {
-		JSON json.RawMessage `json:"json"`
-		CSS  string          `json:"css"`
+		JSON  json.RawMessage   `json:"json"`
+		CSS   string            `json:"css"`
+		Files map[string]string `json:"files"`
 	} `json:"packs"`
 	Load        string          `json:"load"`
 	Expect      json.RawMessage `json:"expect"`
@@ -49,6 +50,9 @@ func TestConformance(t *testing.T) {
 			for id, p := range c.Packs {
 				fsys[id+"/theme.json"] = &fstest.MapFile{Data: p.JSON}
 				fsys[id+"/theme.css"] = &fstest.MapFile{Data: []byte(p.CSS)}
+				for name, text := range p.Files {
+					fsys[id+"/"+name] = &fstest.MapFile{Data: []byte(text)}
+				}
 			}
 
 			got, err := theme.Load(fsys, c.Load)
@@ -92,6 +96,12 @@ func compare(t *testing.T, why string, expect json.RawMessage, got *theme.Resolv
 		g := whitespace.ReplaceAllString(strings.TrimSpace(stripSeparatorComments(got.CSS)), " ")
 		if q != g {
 			t.Errorf("%s\n  css:\n    want %q\n    got %q", why, q, g)
+		}
+	}
+	if v, ok := expected["fontCSS"]; ok {
+		delete(expected, "fontCSS")
+		if v != got.FontCSS {
+			t.Errorf("%s\n  fontCSS:\n    want %q\n    got %q", why, v, got.FontCSS)
 		}
 	}
 	if v, ok := expected["chain"]; ok {

@@ -16,7 +16,7 @@ const cases = JSON.parse(
 interface Case {
   name: string;
   why: string;
-  packs: Record<string, { json: unknown; css: string }>;
+  packs: Record<string, { json: unknown; css: string; files?: Record<string, string> }>;
   load: string;
   expect?: Record<string, unknown>;
   expectError?: string;
@@ -27,8 +27,15 @@ function fsFor(packs: Case["packs"]): ThemeFS {
   for (const [id, p] of Object.entries(packs)) {
     files.set(`${id}/theme.json`, JSON.stringify(p.json));
     files.set(`${id}/theme.css`, p.css);
+    for (const [name, text] of Object.entries(p.files ?? {})) files.set(`${id}/${name}`, text);
   }
-  return { read: async (path) => files.get(path) ?? null };
+  return {
+    read: async (path) => files.get(path) ?? null,
+    readBinary: async (path) => {
+      const text = files.get(path);
+      return text === undefined ? null : new TextEncoder().encode(text);
+    },
+  };
 }
 
 const norm = (s: string) =>

@@ -32,6 +32,8 @@
    is why a 16-page note meant scrolling to the bottom just to reach Export.
    The pages scroll inside here, so the modal does not have to. */
 .pressmark-pdf {
+  /* "Fit" is measured before the pages exist, so the bar needs its room first. */
+  scrollbar-gutter: stable;
   overflow: auto;
   height: min(62vh, 620px);
   padding: 22px;
