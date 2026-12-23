@@ -1,8 +1,12 @@
 package theme
 
 import (
+	"archive/zip"
+	"fmt"
 	"io/fs"
 	"os"
+	"path"
+	"strings"
 )
 
 // Overlay looks in the user's themes first and falls back to the embedded
@@ -58,18 +62,27 @@ func (o overlay) ReadDir(name string) ([]fs.DirEntry, error) {
 	return out, last
 }
 
-// UserDir returns the user's theme directory if it exists.
-func UserDir(explicit string) fs.FS {
+// UserDir returns the user's themes: the explicit folder or .zip if given,
+// otherwise the default directory, or nil when that one does not exist.
+func UserDir(explicit string) (fs.FS, error) {
+	if strings.EqualFold(path.Ext(explicit), ".zip") {
+		// Never closed: themes are read until the process ends.
+		z, err := zip.OpenReader(explicit)
+		if err != nil {
+			return nil, fmt.Errorf("open theme pack %s: %w", explicit, err)
+		}
+		return z, nil
+	}
 	if explicit != "" {
-		return os.DirFS(explicit)
+		return os.DirFS(explicit), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("find the home directory: %w", err)
 	}
 	d := home + "/.config/pressmark/themes"
 	if st, err := os.Stat(d); err == nil && st.IsDir() {
-		return os.DirFS(d)
+		return os.DirFS(d), nil
 	}
-	return nil
+	return nil, nil
 }

@@ -149,6 +149,16 @@ nothing is downloaded. A missing file is an error, not a document without its
 logo. Bundling the font is also what makes the same document break its lines in
 the same places on every machine.
 
+## Sharing a pack as a `.zip`
+
+In the plugin, **Settings → Formats as .zip files** imports and exports packs.
+The archive holds one pack, in a folder named after its `id`. The CLI reads the
+same file without extracting it:
+
+```bash
+pressmark report.md --themes my-theme.zip --theme my-theme
+```
+
 ## Header and footer
 
 They are composed from `left` / `center` / `right` slots. The renderer generates

@@ -39,7 +39,7 @@ OPTIONS
       --margin <mm>     Uniform margin in millimeters, overrides the theme's
       --html            Generate the intermediate HTML instead of the PDF
   -o, --output <path>   Output file (only valid with a single input file)
-      --themes <dir>    Directory of custom theme packs
+      --themes <path>   Folder or .zip with custom theme packs
       --chrome <path>   Chrome executable to use
   -l, --list            List the available theme packs
       --lang <code>     Language for the format's text (es, en, pt-BR...).
@@ -119,7 +119,11 @@ func run() error {
 	if o.lang == "" {
 		o.lang = langFromEnv()
 	}
-	packs := theme.Overlay(theme.UserDir(o.themesDir), themes.FS())
+	userThemes, err := theme.UserDir(o.themesDir)
+	if err != nil {
+		return err
+	}
+	packs := theme.Overlay(userThemes, themes.FS())
 
 	if o.list {
 		return listThemes(packs, o.lang)
@@ -229,10 +233,6 @@ func expand(args []string) ([]string, error) {
 }
 
 func convert(inputs []string, t *theme.Resolved, o options) error {
-	opts, err := pdfOptions(t, o)
-	if err != nil {
-		return err
-	}
 	if o.margin > 0 {
 		// On the theme and not on the print options: the bands and a full-bleed
 		// cover read their side margins from there.
@@ -243,6 +243,10 @@ func convert(inputs []string, t *theme.Resolved, o options) error {
 		}
 		page.Margin = &theme.Margin{Top: &mm, Right: &mm, Bottom: &mm, Left: &mm}
 		t.Page = &page
+	}
+	opts, err := pdfOptions(t, o)
+	if err != nil {
+		return err
 	}
 
 	var chrome *browser.Chrome

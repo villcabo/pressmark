@@ -91,6 +91,26 @@ export class SettingsTab extends PluginSettingTab {
             disabled: () => !this.hasOverrides(this.plugin.settings.theme),
           },
           {
+            name: t("set.formatFiles"),
+            desc: t("set.formatFilesDesc"),
+            render: (setting) => {
+              const id = this.plugin.settings.theme;
+              setting.controlEl.empty();
+              setting
+                .addButton((b) =>
+                  b
+                    .setButtonText(t("set.import"))
+                    .onClick(() => this.plugin.pickFormatFile(() => this.update())),
+                )
+                .addButton((b) =>
+                  b
+                    .setButtonText(t("set.exportZip"))
+                    .setDisabled(!this.plugin.isOwnFormat(id))
+                    .onClick(() => void this.plugin.exportFormat(id)),
+                );
+            },
+          },
+          {
             name: t("set.openWhenDone"),
             control: { type: "toggle", key: "openWhenDone" },
           },
