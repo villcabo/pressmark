@@ -21,7 +21,11 @@ var libJS string
 
 // LibJS returns the embedded mermaid.js. The binary downloads nothing from
 // the network.
-func LibJS() string { return libJS }
+func LibJS() string {
+	// The library draws on its own as soon as the page loads, before InitJS can
+	// hand it the palette, and a drawn diagram is never drawn again.
+	return libJS + "\nmermaid.initialize({ startOnLoad: false });"
+}
 
 // Extract replaces every ```mermaid block with a <pre class="mermaid"> holding
 // the diagram code, and reports whether it found any.
@@ -132,11 +136,14 @@ func InitJS(accent, faint, ink string) string {
     }
   });
   await mermaid.run({ querySelector: 'pre.mermaid' });
-  // SVGs come out with width at 100%% and overflow on paper.
+  // Without a width of their own, SVGs stretch to the full column: a small
+  // diagram becomes huge and splits across two pages.
   document.querySelectorAll('pre.mermaid svg').forEach(s => {
     s.removeAttribute('width');
+    s.style.width = s.viewBox.baseVal.width + 'px';
     s.style.maxWidth = '100%%';
     s.style.height = 'auto';
+    s.style.maxHeight = '200mm';
   });
   return true;
 })()`, accent, faint, ink)
