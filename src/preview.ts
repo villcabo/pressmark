@@ -49,6 +49,8 @@ export class Preview {
   /** One placeholder per page, in order; each gets a canvas when it comes near. */
   private slots: HTMLElement[] = [];
   private seen: IntersectionObserver | null = null;
+  /** Measured once per layout: a scrollbar showing up later changes the width. */
+  private scale = 1;
 
   private timer: number | null = null;
   /** Bumped per print, so a slow render started earlier can never win. */
@@ -149,6 +151,7 @@ export class Preview {
   private async size(doc: PdfDocument, mine: number): Promise<void> {
     const scale = await this.scaleFor(doc);
     if (mine !== this.generation) return;
+    this.scale = scale;
 
     for (let n = 1; n <= doc.numPages; n++) {
       const { width, height } = (await doc.getPage(n)).getViewport({ scale });
@@ -184,7 +187,7 @@ export class Preview {
     const page = await doc.getPage(pageNumber);
     if (mine !== this.generation) return;
 
-    const viewport = page.getViewport({ scale: await this.scaleFor(doc) });
+    const viewport = page.getViewport({ scale: this.scale });
     // Drawn at device resolution and scaled back down by CSS: on a HiDPI screen
     // a canvas sized in CSS pixels renders the text visibly soft.
     const dpr = window.devicePixelRatio || 1;

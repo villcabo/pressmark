@@ -86,15 +86,7 @@ export class SettingsTab extends PluginSettingTab {
           {
             name: t("set.saveAsFormat"),
             desc: t("set.saveAsFormatDesc"),
-            // Obsidian calls action() again on every re-render, so this has to
-            // be idempotent: without emptying first, each refresh appends
-            // another button and they pile up.
-            action: (el) => {
-              el.empty();
-              el.createEl("button", { text: t("pack.save") }).addEventListener("click", () =>
-                this.plugin.promptSaveAsFormat(),
-              );
-            },
+            action: () => this.plugin.promptSaveAsFormat(),
             // Greyed out with nothing to save, rather than a click that scolds.
             disabled: () => !this.hasOverrides(this.plugin.settings.theme),
           },
@@ -176,13 +168,7 @@ export class SettingsTab extends PluginSettingTab {
       if (i === groups.length - 1) {
         items.push({
           name: t("set.resetAll"),
-          action: (el) => {
-            el.empty();
-            el.createEl("button", { text: t("set.resetAll"), cls: "mod-destructive" })
-              .addEventListener("click", () => {
-                void this.resetLayer(theme.id, layer);
-              });
-          },
+          action: () => void this.resetLayer(theme.id, layer),
           disabled: () => {
             const map =
               layer === "tokens"
