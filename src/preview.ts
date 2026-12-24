@@ -194,7 +194,7 @@ export class Preview {
     const canvas = slot.createEl("canvas");
     canvas.width = Math.round(viewport.width * dpr);
     canvas.height = Math.round(viewport.height * dpr);
-    canvas.setCssStyles({ width: `${Math.round(viewport.width)}px`, height: "auto" });
+    canvas.setCssStyles({ width: `${Math.round(viewport.width)}px` });
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
