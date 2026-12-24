@@ -6,33 +6,43 @@ on:
       - "[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
-  contents: write
-  # Required to sign the build provenance of the release assets. Without it
-  # users cannot cryptographically verify the files came from this repository.
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
-  release:
+  # Installs and runs third-party code, so it gets no write access. Whatever a
+  # dependency does here, it cannot reach the repository or the release.
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: npm
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Branch protection does not cover tags: without this, a tag on an
+      # unreviewed commit would be released.
+      - name: Tag must be on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "$GITHUB_REF_NAME points to a commit that is not on main"
+            exit 1
+          fi
 
       # The tag MUST match manifest.json: the store requires it, and a
       # mismatched release is rejected without saying why.
       - name: Tag must match manifest.json
         run: |
-          tag="${GITHUB_REF#refs/tags/}"
           man=$(jq -r .version manifest.json)
-          if [ "$tag" != "$man" ]; then
-            echo "tag $tag != manifest.json $man"
+          if [ "$GITHUB_REF_NAME" != "$man" ]; then
+            echo "tag $GITHUB_REF_NAME != manifest.json $man"
             exit 1
           fi
+
+      # No dependency cache: a release must not reuse files another run stored.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          package-manager-cache: false
 
       - name: Install deps
         run: npm ci
@@ -43,18 +53,45 @@ jobs:
       - name: Build plugin
         run: npm run build
 
+      # Exactly the three files the store expects as release assets.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin
+          path: |
+            main.js
+            manifest.json
+            styles.css
+          if-no-files-found: error
+
+  # Waits for the approval the "release" environment requires.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      # Required to sign the build provenance of the release assets. Without it
+      # users cannot cryptographically verify the files came from this repository.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin
+
       # Proves the assets were built by this workflow from this repository.
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
           subject-path: "main.js, manifest.json, styles.css"
 
-      # Exactly the three files the store expects as release assets.
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "${GITHUB_REF#refs/tags/}" \
-            --title "${GITHUB_REF#refs/tags/}" \
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
             --generate-notes \
             main.js manifest.json styles.css
