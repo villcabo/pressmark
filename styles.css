@@ -56,7 +56,7 @@
   border-radius: 2px;
 }
 
-.pressmark-sheet canvas { display: block; border-radius: 2px; }
+.pressmark-sheet canvas { display: block; height: auto; border-radius: 2px; }
 
 /* The caption under the preview: paper, orientation, margins, and the page
    count read out of the PDF itself rather than estimated. */

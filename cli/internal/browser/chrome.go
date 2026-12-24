@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/page"
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
 
@@ -50,7 +49,7 @@ func New(ctx context.Context, execPath string) (*Chrome, error) {
 	allocCtx, allocCancel := chromedp.NewExecAllocator(ctx, opts...)
 	taskCtx, taskCancel := chromedp.NewContext(allocCtx)
 
-	if err := chromedp.Run(taskCtx); err != nil {
+	if err := chromedp.Do(taskCtx); err != nil {
 		taskCancel()
 		allocCancel()
 		return nil, fmt.Errorf("could not start Chrome: %w", err)
@@ -88,9 +87,9 @@ func (c *Chrome) PDF(htmlDoc []byte, baseDir string, opts PDFOptions, prep ...Pr
 	ctx, cancel := context.WithTimeout(c.ctx, 90*time.Second)
 	defer cancel()
 
-	actions := []chromedp.Action{
+	actions := []chromedp.Action[chromedp.Void]{
 		chromedp.Navigate("file://" + abs),
-		chromedp.WaitReady("body", chromedp.ByQuery),
+		chromedp.WaitReady("body"),
 		// Without this, a typeface still loading prints with the fallback font
 		// and the document comes out with different metrics.
 		AwaitJS(`document.fonts.ready`),
@@ -99,41 +98,31 @@ func (c *Chrome) PDF(htmlDoc []byte, baseDir string, opts PDFOptions, prep ...Pr
 		actions = append(actions, p(&opts))
 	}
 
-	var pdf []byte
-	actions = append(actions, chromedp.ActionFunc(func(ctx context.Context) error {
-		p := page.PrintToPDF().
-			WithPrintBackground(opts.Background).
-			WithPaperWidth(opts.PaperWidth).
-			WithPaperHeight(opts.PaperHeight).
-			WithMarginTop(opts.MarginTop).
-			WithMarginRight(opts.MarginRight).
-			WithMarginBottom(opts.MarginBottom).
-			WithMarginLeft(opts.MarginLeft).
-			WithLandscape(opts.Landscape).
-			// Deliberately false: the size comes from theme.json, not from an
-			// @page that slipped into the CSS. Single source of truth.
-			WithPreferCSSPageSize(false).
-			WithDisplayHeaderFooter(opts.ShowBands)
-		if opts.ShowBands {
-			p = p.WithHeaderTemplate(opts.Header).WithFooterTemplate(opts.Footer)
-		}
-		if opts.Scale > 0 {
-			p = p.WithScale(opts.Scale)
-		}
-		var err error
-		pdf, _, err = p.Do(ctx)
-		return err
-	}))
-
-	if err := chromedp.Run(ctx, actions...); err != nil {
+	if err := chromedp.Do(ctx, actions...); err != nil {
 		return nil, err
 	}
-	return pdf, nil
+
+	pdfOpts := []chromedp.PDFOption{
+		chromedp.PDFMargins(opts.MarginTop, opts.MarginRight, opts.MarginBottom, opts.MarginLeft),
+		// PreferCSSPageSize stays off: the size comes from theme.json, not from
+		// an @page that slipped into the CSS. Single source of truth.
+		func(p *page.PrintToPDFParams) {
+			p.PaperWidth, p.PaperHeight = opts.PaperWidth, opts.PaperHeight
+			p.PrintBackground = &opts.Background
+			p.Landscape = &opts.Landscape
+			p.Scale = opts.Scale
+			p.DisplayHeaderFooter = &opts.ShowBands
+			if opts.ShowBands {
+				p.HeaderTemplate, p.FooterTemplate = opts.Header, opts.Footer
+			}
+		},
+	}
+	return chromedp.Run(ctx, chromedp.PrintToPDF(pdfOpts...))
 }
 
 // Prep is a step that runs with the page loaded and BEFORE printing. This is
 // where mermaid comes in: it waits for its asynchronous render to resolve.
-type Prep func(*PDFOptions) chromedp.Action
+type Prep func(*PDFOptions) chromedp.Action[chromedp.Void]
 
 // AwaitJS evaluates an expression and WAITS for its promise to resolve.
 //
@@ -142,8 +131,6 @@ type Prep func(*PDFOptions) chromedp.Action
 // for mermaid's asynchronous render". That was true of the closed pipeline of
 // md-to-pdf, not of CDP: driving Chrome ourselves lets us ask for
 // awaitPromise and there is no race to lose.
-func AwaitJS(expr string) chromedp.Action {
-	return chromedp.Evaluate(expr, nil, func(p *runtime.EvaluateParams) *runtime.EvaluateParams {
-		return p.WithAwaitPromise(true)
-	})
+func AwaitJS(expr string) chromedp.Action[chromedp.Void] {
+	return chromedp.Evaluate[chromedp.Void](expr, chromedp.EvalAwaitPromise)
 }

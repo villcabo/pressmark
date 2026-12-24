@@ -307,7 +307,7 @@ func convert(inputs []string, t *theme.Resolved, o options) error {
 			op.ShowBands = !render.UsesMarginBoxes(t) && (enabled(t.Header) || enabled(t.Footer))
 			var steps []browser.Prep
 			if hasDiagrams {
-				steps = append(steps, func(*browser.PDFOptions) chromedp.Action {
+				steps = append(steps, func(*browser.PDFOptions) chromedp.Action[chromedp.Void] {
 					return browser.AwaitJS(mermaid.InitJS(
 						token(t, "accent", "#1e4d3b"),
 						token(t, "accent-soft", "#f2f7f4"),
